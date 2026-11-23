@@ -1,5 +1,8 @@
 [build]
 rustc-wrapper = "kache"
+[[include]]
+optional = true
+path = "local.toml"
 
 [profile.dev]
 split-debuginfo = "unpacked"
