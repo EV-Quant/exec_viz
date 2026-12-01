@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "exec_viz"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "rmp-serde",
@@ -1253,7 +1253,7 @@ dependencies = [
 
 [[package]]
 name = "exec_viz_web"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ahash",
  "dioxus",
