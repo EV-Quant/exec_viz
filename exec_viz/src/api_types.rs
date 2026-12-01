@@ -134,6 +134,9 @@ pub struct Activation {
 	pub exact_block: Option<ExactBlock>,
 	/// As [`TopoNode::cost_ns`] — carried here too so a card can show it without a second fetch.
 	pub cost_ns: Option<f64>,
+	/// This tick's own measured step, where the tick was one of the clocked ones — raw, so a
+	/// preempted step reads as what the machine did to it.
+	pub step_ns: Option<f64>,
 	/// Whether [`jac`](Self::jac) was differentiated or finite-differenced. Not a claim about how
 	/// much of the dep's reach the column covers — that is [`TopoNode::fidelity`].
 	pub exact: bool,

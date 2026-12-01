@@ -67,7 +67,7 @@ const TAPE_MAGIC: [u8; 8] = *b"EXECVIZT";
 /// The layout of everything after the header. Node names are `type_name` strings and so build-local,
 /// but their arrangement is this crate's — bump on any change to [`Acts`], [`Tick`] or [`TapeFile`].
 /// Tagging with the build's commit instead would orphan every tape on an unrelated one.
-const TAPE_SCHEMA: u32 = 2;
+const TAPE_SCHEMA: u32 = 3;
 
 /// What a full handoff queue means for the tick being recorded.
 #[cfg(feature = "server")]
@@ -665,6 +665,8 @@ struct Tick {
 	/// It rides here and not on [`Acts`] because those buffers are the graph thread's, recycled
 	/// across the handoff; the ordinal it counts is the tape's.
 	ranks: Vec<u8>,
+	/// Per-node step spans, positional with `topology`, on the clocked ticks only — see [`crate::cost`].
+	spans: Option<Vec<f64>>,
 }
 impl Tick {
 	/// Capacities rather than lengths: the columns arrive from the recycle channel already grown, and
@@ -672,7 +674,12 @@ impl Tick {
 	fn bytes(&self) -> usize {
 		let a = &self.acts;
 		let col = a.outs.capacity() + (a.vals.capacity() + a.jac.capacity() + a.block.capacity()) * size_of::<f64>();
-		size_of::<Self>() + col + a.widths.capacity() * size_of::<usize>() + a.exact.capacity() + a.ends.capacity() * size_of::<Ends>() + self.ranks.capacity()
+		size_of::<Self>()
+			+ col + a.widths.capacity() * size_of::<usize>()
+			+ a.exact.capacity()
+			+ a.ends.capacity() * size_of::<Ends>()
+			+ self.ranks.capacity()
+			+ self.spans.as_ref().map_or(0, |s| s.capacity() * size_of::<f64>())
 	}
 }
 
@@ -748,10 +755,10 @@ impl Inner {
 			self.fires.push(0);
 			self.keep.push(0);
 		}
-		if let Some(spans) = spans {
+		if let Some(spans) = &spans {
 			assert_eq!(spans.len(), self.cost.len(), "a clocked tick clocks every node in it");
 			for (c, ns) in self.cost.iter_mut().zip(spans) {
-				c.sample(ns);
+				c.sample(*ns);
 			}
 		}
 
@@ -789,7 +796,7 @@ impl Inner {
 				self.fired[i].push(p);
 			}
 		}
-		self.ticks.push_back(Tick { abs, ts_ns, acts, ranks });
+		self.ticks.push_back(Tick { abs, ts_ns, acts, ranks, spans });
 		freed
 	}
 
@@ -943,6 +950,7 @@ impl Inner {
 								widths: widths.to_vec(),
 							}),
 							cost_ns: self.cost[i].ns(),
+							step_ns: t.spans.as_ref().map(|s| s[i]),
 							exact: a.exact,
 						})
 					})
@@ -1186,6 +1194,12 @@ mod tests {
 		let cost: Vec<f64> = viz.lock().topology().iter().map(|n| n.cost_ns.expect("blocks closed")).collect();
 		assert!(cost[1] > 50_000.0, "the slept step reads as {}ns", cost[1]);
 		assert!(cost[0] * 4.0 < cost[1], "the fast step reads as {}ns next to {}ns", cost[0], cost[1]);
+
+		// tick 1 is clocked (the stride counts from 0), so the card can show that tick's own span; tick 2 is not.
+		let mut t = viz.lock();
+		let clocked: Vec<Option<f64>> = t.seek(1).activations.iter().map(|a| a.step_ns).collect();
+		assert!(clocked[1].is_some_and(|ns| ns > 50_000.0), "the slept step on a clocked tick reads as {clocked:?}");
+		assert!(t.seek(2).activations.iter().all(|a| a.step_ns.is_none()), "an unclocked tick has no span of its own");
 	}
 
 	/// A tick the handoff had no room for is one the tape will never hold, so the only thing that can

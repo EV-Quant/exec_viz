@@ -394,3 +394,14 @@ html, body, #main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* tinted by the node's cost against the costliest one, so the sweep's hot spots read at a glance */
+.dag-cost {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 10px;
+  color: #f0e0c8;
+}

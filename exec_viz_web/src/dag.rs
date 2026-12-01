@@ -110,6 +110,13 @@ pub fn DagPanel(topology: Vec<TopoNode>) -> Element {
 	// A gate that has never fired reads shut, same as the glyph draws it: there is no standing value
 	// yet to say the switch is closed, and a graph that has not resolved its screener is not running
 	// what sits behind it either.
+	// Ranked over every node the sweep steps, docked gates and buffers included: they spend the same sweep.
+	let mut by_cost: Vec<(&str, f64)> = frame.iter().flat_map(|f| f.activations.iter()).filter_map(|a| Some((a.node.as_str(), a.cost_ns?))).collect();
+	by_cost.sort_by(|a, b| b.1.total_cmp(&a.1));
+	let sweep: f64 = by_cost.iter().map(|(_, ns)| ns).sum();
+	let costliest = by_cost.first().map_or(0.0, |(_, ns)| *ns);
+	let ranked: AHashMap<&str, (usize, f64)> = by_cost.iter().enumerate().map(|(r, (n, ns))| (*n, (r + 1, *ns))).collect();
+	let step_ns: AHashMap<&str, f64> = frame.iter().flat_map(|f| f.activations.iter()).filter_map(|a| Some((a.node.as_str(), a.step_ns?))).collect();
 	let gate_open = |g: &str| acts.get(g).and_then(|(_, _, v)| v.as_ref()).is_some_and(|v| v[0].is_some_and(|x| x != 0.0));
 
 	// The sweep's own answer, not a re-derivation of it: a node reports whether it was stepped, so
@@ -172,6 +179,17 @@ pub fn DagPanel(topology: Vec<TopoNode>) -> Element {
 							let gcols = n.dims.last().copied().unwrap_or(1);
 							let ranges_r = ranges.read();
 							let node_ranges = ranges_r.get(&n.node);
+							let est = ranked.get(n.node.as_str()).copied();
+							let now = step_ns.get(n.node.as_str()).copied();
+							let cost_badge = [est.map(|(_, ns)| fmt_ns(ns)), now.map(|ns| format!("now {}", fmt_ns(ns)))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+							let cost_heat = est.map_or(0.0, |(_, ns)| 0.08 + 0.6 * ns / costliest);
+							let cost_tip = [
+								est.map(|(rank, ns)| format!("\ncost {}/step · #{rank} of {} · {:.1}% of sweep", fmt_ns(ns), by_cost.len(), 100.0 * ns / sweep)),
+								now.map(|ns| format!("\nthis tick {}", fmt_ns(ns))),
+							]
+							.into_iter()
+							.flatten()
+							.collect::<String>();
 							rsx! {
 								div {
 									key: "{node}",
@@ -245,6 +263,9 @@ pub fn DagPanel(topology: Vec<TopoNode>) -> Element {
 									}
 									div { class: if consumed.contains(node.as_str()) { "dag-name" } else { "dag-name out" }, "{node}" }
 									div { class: "dag-out", "{out}" }
+									if !cost_badge.is_empty() {
+										div { class: "dag-cost", style: "background: rgba(255, 167, 38, {cost_heat});", "{cost_badge}" }
+									}
 									div {
 										class: "dag-grid",
 										style: "grid-template-columns: repeat({gcols}, minmax(24px, 1fr));",
@@ -309,7 +330,7 @@ pub fn DagPanel(topology: Vec<TopoNode>) -> Element {
 											}
 										}
 									}
-									if let Some(t) = tip(&names[&n.node], vals.as_deref(), Some(&n)).filter(|_| hovered_node.as_deref() == Some(node.as_str())) {
+									if let Some(t) = tip(&names[&n.node], vals.as_deref(), Some(&n)).map(|t| t + &cost_tip).filter(|_| hovered_node.as_deref() == Some(node.as_str())) {
 										div { class: "dag-tip", "{t}" }
 									}
 								}
@@ -516,6 +537,16 @@ fn tip(names: &[String], vals: Option<&[Option<f64>]>, node: Option<&TopoNode>) 
 		}
 	}
 	Some(out)
+}
+
+fn fmt_ns(ns: f64) -> String {
+	if ns >= 1e6 {
+		format!("{:.2}ms", ns / 1e6)
+	} else if ns >= 1e3 {
+		format!("{:.2}µs", ns / 1e3)
+	} else {
+		format!("{ns:.0}ns")
+	}
 }
 
 fn fmt_val(v: f64) -> String {

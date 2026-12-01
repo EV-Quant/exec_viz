@@ -73,7 +73,8 @@ flowchart LR
   poll loop and the two JS→Rust bridges (keys, chart clicks).
 - `dag` — the activations panel: one column per topo level, a per-node element grid heat-
   colored by running min/max, and an SVG overlay whose edge weights are the tick's
-  finite-difference Jacobian. A card is lit where it fired, cut where it is dormant.
+  finite-difference Jacobian. A card is lit where it fired, cut where it is dormant, and tinted
+  by its step cost against the costliest node's.
 - `keyboard` — a document listener forwarding our keys onto a channel; the component side
   drains it *inside* the dioxus runtime, because a bare JS closure has no runtime context
   to await an API call in.

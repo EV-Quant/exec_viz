@@ -4023,9 +4023,9 @@ dependencies = [
 
 [[package]]
 name = "trading_data_dag"
-version = "0.5.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8942bf99037c0e0d48423a69fd30dd4d9a595ff3d9171127d893497f16ce0b8c"
+checksum = "ab08855ef5b5a4cd516d02a9d354f188e34aaca7dc1c21519402cecbad26f15d"
 dependencies = [
  "trading_data_expr",
  "trading_data_macros",
@@ -4034,18 +4034,18 @@ dependencies = [
 
 [[package]]
 name = "trading_data_expr"
-version = "0.5.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60aa067f60e59265d911c318fc7bab8906fdb41145f89a74a5611aa67560494e"
+checksum = "2091e8a9f77db59cc0a85a91067a5918d6340d8f9fba6faa3aa77764095c590b"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "trading_data_macros"
-version = "0.5.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4dfb0dcd37d9afbc31872767079ff8cc91a608feef044b6baee300e935520386"
+checksum = "dc5a728dddfefbde8d23c10d60f354f48fad0e75dc12cdf663a97a88b4bb1e45"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
