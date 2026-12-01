@@ -113,7 +113,8 @@ impl Tape {
 	/// Spawns the tape thread and hands back the owner and the one write side: a tape has many
 	/// readers and exactly one recorder, which is why they are different types.
 	pub fn new(price_node: Option<&'static str>, capacity: usize, bucket_ms: i64, mode: Backpressure) -> (Self, Recorder) {
-		assert!(capacity > 3 && bucket_ms > 0);
+		assert!(capacity > 3);
+		assert!(bucket_ms > 0);
 		let dropped = Arc::new(AtomicUsize::new(0));
 		let viz = Viz {
 			inner: Arc::new(Mutex::new(Inner {
@@ -1291,7 +1292,8 @@ mod tests {
 		let end = t.frame().tick;
 		let f = t.step_until("N");
 		assert_eq!(f.tick, end);
-		assert!(!f.found && !f.pending, "a sealed tape with no hit is an answer, not a wait: {f:?}");
+		assert!(!f.found, "a sealed tape with no hit is an answer, not a wait: {f:?}");
+		assert!(!f.pending, "a sealed tape with no hit is an answer, not a wait: {f:?}");
 	}
 
 	/// A tape read back is the tape that was recorded. Past the capacity on purpose: what survives a

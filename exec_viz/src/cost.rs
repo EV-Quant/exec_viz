@@ -151,7 +151,8 @@ mod tests {
 		}
 		let mean = raw.iter().sum::<f64>() / raw.len() as f64;
 		let got = c.ns().expect("400 blocks closed");
-		assert!(got > 90.0 && got < 140.0, "estimate {got} is not the ~100ns floor");
+		assert!(got > 90.0, "estimate {got} is not the ~100ns floor");
+		assert!(got < 140.0, "estimate {got} is not the ~100ns floor");
 		assert!(mean > 300.0, "the tail must be there for the test to mean anything: mean {mean}");
 	}
 
