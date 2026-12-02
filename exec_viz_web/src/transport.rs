@@ -52,9 +52,16 @@ mod local {
 	};
 	use gloo_net::http::Request;
 
-	/// Relative, so the same bundle finds it under `dx serve` at `/` and under a Pages project site
-	/// at `/exec_viz/`.
-	const TAPE_URL: &str = "demo.tape";
+	/// `?tape=<url>` names the recording, so another site can embed this bundle over its own tape (its
+	/// host must allow the cross-origin read). Without it, `demo.tape`: relative, so the same bundle finds
+	/// it under `dx serve` at `/` and under a Pages project site at `/exec_viz/`.
+	fn tape_url() -> String {
+		let search = web_sys::window().expect("a browser bundle").location().search().expect("location is readable");
+		web_sys::UrlSearchParams::new_with_str(&search)
+			.expect("search is a query string")
+			.get("tape")
+			.unwrap_or_else(|| "demo.tape".to_owned())
+	}
 
 	pub async fn topology() -> Result<Vec<TopoNode>, String> {
 		Ok(viz().await?.topology())
@@ -109,13 +116,14 @@ mod local {
 	}
 
 	async fn fetch() -> Result<Viz, String> {
-		let resp = Request::get(TAPE_URL).send().await.map_err(|e| e.to_string())?;
+		let url = tape_url();
+		let resp = Request::get(&url).send().await.map_err(|e| format!("{url}: {e}"))?;
 		if !resp.ok() {
-			return Err(format!("{TAPE_URL}: {} {}", resp.status(), resp.status_text()));
+			return Err(format!("{url}: {} {}", resp.status(), resp.status_text()));
 		}
 		let bytes = resp.binary().await.map_err(|e| e.to_string())?;
 		// Schema included — a tape written at another one must say so rather than be reinterpreted.
-		Viz::from_bytes(&bytes).map_err(|e| format!("{TAPE_URL}: {e}"))
+		Viz::from_bytes(&bytes).map_err(|e| format!("{url}: {e}"))
 	}
 
 	enum Load {

@@ -1,4 +1,4 @@
-🌐 **[Live demo](https://@@OWNER@@.github.io/exec_viz/)** — no setup, runs in the browser. A recorded `scam_pump_liqs` day, scrubbable: `space` steps, `b` jumps to the next bar, `c` to the next classification, a click on the chart seeks to that time.
+🌐 **[Live demo](https://@@OWNER@@.github.io/exec_viz/)** — no setup, runs in the browser. A recorded `scam_pump_liqs` day, scrubbable: `space` steps, `b` jumps to the next bar, `c` to the next classification, a click on the chart seeks to that time. `?tape=<url>` opens any other recording instead, so a site can embed the demo over its own `Tape::save` output.
 
 Tick-by-tick replay for a [`trading_data`](https://github.com/@@OWNER@@/trading_data) computation DAG — one computation structure, several interpretations of it.
 

@@ -10,7 +10,7 @@
 [![errors](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/valeratrades/b48e6f02c61942200e7d1e3eeabf9bcb/raw/exec_viz-errors.json)](https://github.com/EV-Quant/exec_viz/actions/workflows/errors.yml?query=branch%3Amain)
 [![warnings](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/valeratrades/b48e6f02c61942200e7d1e3eeabf9bcb/raw/exec_viz-warnings.json)](https://github.com/EV-Quant/exec_viz/actions/workflows/warnings.yml?query=branch%3Amain)
 
-🌐 **[Live demo](https://EV-Quant.github.io/exec_viz/)** — no setup, runs in the browser. A recorded `scam_pump_liqs` day, scrubbable: `space` steps, `b` jumps to the next bar, `c` to the next classification, a click on the chart seeks to that time.
+🌐 **[Live demo](https://EV-Quant.github.io/exec_viz/)** — no setup, runs in the browser. A recorded `scam_pump_liqs` day, scrubbable: `space` steps, `b` jumps to the next bar, `c` to the next classification, a click on the chart seeks to that time. `?tape=<url>` opens any other recording instead, so a site can embed the demo over its own `Tape::save` output.
 
 Tick-by-tick replay for a [`trading_data`](https://github.com/EV-Quant/trading_data) computation DAG — one computation structure, several interpretations of it.
 
