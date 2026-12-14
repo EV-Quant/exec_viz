@@ -106,6 +106,8 @@ pub struct DayOut {
 	/// draws it there and skips it in the indicator panes. `None` when the graph has no price node,
 	/// and then nothing is skipped.
 	pub price_node: Option<String>,
+	/// The period each point was sampled into.
+	pub bucket_ms: i64,
 }
 
 /// One node's standing output as of the current tick: `fired` says whether it was *this* tick's

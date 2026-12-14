@@ -118,7 +118,7 @@ impl Tape {
 		let dropped = Arc::new(AtomicUsize::new(0));
 		let viz = Viz {
 			inner: Arc::new(Mutex::new(Inner {
-				price_node: price_node.map(str::to_string),
+				price_node: price_node.map(trim),
 				capacity,
 				bucket_ms,
 				topology: Vec::new(),
@@ -911,6 +911,7 @@ impl Inner {
 		DayOut {
 			series: self.series.iter().filter(|s| !buffers.contains(s.node.as_str())).cloned().collect(),
 			price_node: self.price_node.clone(),
+			bucket_ms: self.bucket_ms,
 		}
 	}
 
@@ -1342,6 +1343,25 @@ mod tests {
 		assert_eq!(is.price_node, was.price_node);
 		assert_eq!(is.series, was.series);
 		assert_eq!(walk(&back), walk(&viz));
+	}
+
+	/// A price node named by its `Cell::NAME`, module path and all, is the one the chart draws as the
+	/// candle pane, though every series carries its name trimmed.
+	#[test]
+	fn price_node_by_its_cell_name() {
+		let (tape, mut rec) = Tape::new(Some("app::nodes::P"), 64, 60_000, Backpressure::Block);
+		let viz = tape.viz();
+		rec.at(0).on(
+			"app::nodes::P",
+			&[],
+			&[],
+			Fire {
+				dims: &[5],
+				..fire(&[1.0, 2.0, 0.5, 1.5, 10.0])
+			},
+		);
+		rec.seal();
+		assert_eq!(viz.lock().day().price_node.as_deref(), Some("P"));
 	}
 
 	/// `seek(0)`, then `step(1)` to a standstill: every position the tape is addressable at, in order.

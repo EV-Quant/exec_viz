@@ -7,7 +7,7 @@
 // Hue is renderer-owned: drawable elements are enumerated in topo order (a vector node takes LEN
 // contiguous slots) and hues spread evenly over the wheel; a node's Sketch only tunes l/c/a.
 //
-// data     = the parsed /api/day payload ({ bars, series: [SeriesOut], price_node }).
+// data     = the parsed /api/day payload ({ series: [SeriesOut], price_node, bucket_ms }).
 // viewSpec = { theme, hidden: [node] }.
 
 // Bound from `draw`'s `lib` argument rather than imported: v_utils' lwc_core owns the one
@@ -17,7 +17,8 @@ let ColorType, CrosshairMode, LineStyle, LineType, CandlestickSeries, HistogramS
 const GRID = "#1e2130";
 const CANDLE = "rgba(255,255,255,0.5)";
 const CURSOR = "rgba(224,176,64,0.9)";
-const BUCKET_SEC = 60;
+// the tape's sample period, off the payload being drawn
+let bucketSec;
 const MAIN_INK = { l: 0.72, c: 0.13, a: 1.0 };
 // mirrors `Plot::DEFAULT` — what a node declaring no plots draws as once the viz is asked for it.
 const DEFAULT_PLOT = { slots: [], range: null, guides: [], labels: [], inks: [], overlay: false, solo: false, bars: false, candles: false };
@@ -131,7 +132,7 @@ class CursorPrimitive {
   updateAllViews() {}
   paneViews() { return [{ zOrder: () => "top", renderer: () => this._renderer() }]; }
   set(tSec) {
-    this._t = Math.floor(tSec / BUCKET_SEC) * BUCKET_SEC;
+    this._t = Math.floor(tSec / bucketSec) * bucketSec;
     if (this._req) this._req();
   }
   _renderer() {
@@ -192,6 +193,11 @@ class SpanCandles {
       }),
     };
   }
+}
+
+// buckets one point of a node covers: an unclocked node publishes whenever its inputs do, so one
+function spanOf(clockMs) {
+  return Math.max(1, Math.round((clockMs ?? bucketSec * 1000) / (bucketSec * 1000)));
 }
 
 function teardown(chart) {
@@ -350,7 +356,7 @@ function addIndicatorPanes(chart, data, st, price, viewSpec) {
     let guideHost = null;
     if (s.plot.candles) {
       // an unclocked node publishes whenever its inputs do, so one bucket is the width it covers.
-      const span = Math.max(1, Math.round((s.clock_ms ?? BUCKET_SEC * 1000) / (BUCKET_SEC * 1000)));
+      const span = spanOf(s.clock_ms);
       const bars = s.points.filter((p) => [0, 1, 2, 3].every((k) => Number.isFinite(val(s, p, k))))
         .map((p) => ({ time: p.ts_ms / 1000, open: val(s, p, 0), high: val(s, p, 1), low: val(s, p, 2), close: val(s, p, 3) }));
       // Drawn over the price series rather than as one of its own: an overlay bar rides the price
@@ -395,6 +401,7 @@ function addIndicatorPanes(chart, data, st, price, viewSpec) {
 export function draw(chart, data, viewSpec, lib) {
   ({ ColorType, CrosshairMode, LineStyle, LineType, CandlestickSeries, HistogramSeries, LineSeries, createTextWatermark } = lib);
   teardown(chart);
+  bucketSec = data.bucket_ms / 1000;
   const theme = viewSpec.theme || "#131722";
   document.documentElement.style.background = theme;
   document.body.style.background = theme;
@@ -410,9 +417,16 @@ export function draw(chart, data, viewSpec, lib) {
   // The candle pane is a node's own recording, not a channel of its own: the price node's five
   // slots read o·h·l·c·v. Bucketed like every other series, so a candle and the indicators derived
   // from it sit on one x.
-  const bars = (data.series ?? []).find((s) => s.node === data.price_node)?.points ?? [];
-  const candle = chart.addSeries(CandlestickSeries, { upColor: CANDLE, downColor: CANDLE, borderVisible: false, wickUpColor: CANDLE, wickDownColor: CANDLE }, 0);
-  candle.setData(bars.map((b) => ({ time: b.ts_ms / 1000, open: b.vals[0], high: b.vals[1], low: b.vals[2], close: b.vals[3] })));
+  const priceSeries = (data.series ?? []).find((s) => s.node === data.price_node);
+  const bars = priceSeries?.points ?? [];
+  // A candle clocked slower than the bucket would sit one bucket wide with the rest of its period
+  // empty: drawn as a primitive instead, as wide as it covers, over a series that keeps the scale.
+  const span = spanOf(priceSeries?.clock_ms);
+  const body = span > 1 ? "rgba(0,0,0,0)" : CANDLE;
+  const candle = chart.addSeries(CandlestickSeries, { upColor: body, downColor: body, borderVisible: false, wickUpColor: body, wickDownColor: body }, 0);
+  const ohlc = bars.map((b) => ({ time: b.ts_ms / 1000, open: b.vals[0], high: b.vals[1], low: b.vals[2], close: b.vals[3] }));
+  candle.setData(ohlc);
+  if (span > 1) candle.attachPrimitive(new SpanCandles(ohlc, span, CANDLE));
   st.series.push(candle);
   tipFrom(st.tip, bars, (b) => b.ts_ms / 1000, (b) => `O ${fmt(b.vals[0])}  H ${fmt(b.vals[1])}  L ${fmt(b.vals[2])}  C ${fmt(b.vals[3])}`, 0, CANDLE);
 

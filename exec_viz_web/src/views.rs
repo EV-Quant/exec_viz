@@ -303,6 +303,14 @@ fn ChartPane() -> Element {
 #[component]
 fn DagPane() -> Element {
 	let topology = use_context::<Resource<Result<Vec<TopoNode>, String>>>();
+	let day = use_context::<Resource<Result<String, String>>>();
+	// a price node nothing reads is there for the candle pane alone, so it is not drawn as computation
+	let price = match &*day.read() {
+		Some(Ok(json)) => serde_json::from_str::<serde_json::Value>(json).expect("the server's own payload")["price_node"]
+			.as_str()
+			.map(str::to_string),
+		_ => None,
+	};
 	rsx! {
 		div { class: "dag-pane",
 			match &*topology.read() {
@@ -313,7 +321,9 @@ fn DagPane() -> Element {
 					div { class: "error", "error: {e}" }
 				},
 				Some(Ok(t)) => rsx! {
-					dag::DagPanel { topology: t.clone() }
+					dag::DagPanel {
+						topology: t.iter().filter(|n| price.as_ref() != Some(&n.node) || t.iter().any(|m| m.deps.contains(&n.node))).cloned().collect::<Vec<_>>(),
+					}
 				},
 			}
 		}
