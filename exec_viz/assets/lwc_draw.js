@@ -155,10 +155,12 @@ class CursorPrimitive {
 
 // lightweight-charts draws every series at the one bar spacing, so a node clocked slower than the
 // chart's bucket comes out a bucket wide — a 1h bar as a spike between the 1m candles it spans.
-// Drawn as a primitive on the price series instead: outlines `span` buckets wide, reaching back from
-// the close each bar is stamped at.
+// Drawn as a primitive instead, over the buckets of its own period: from the bucket its period opens
+// at up to the one it closes at. The axis is the chart's own, so a period nothing traded in has no
+// candle and stays a gap.
 class SpanCandles {
-  constructor(bars, span, color) { this._bars = bars; this._span = span; this._color = color; }
+  // `clockSec`: the period each bar covers, `null` for a node publishing whenever its inputs do
+  constructor(bars, clockSec, color) { this._bars = bars; this._clock = clockSec; this._color = color; }
   attached({ chart, series }) { this._chart = chart; this._series = series; }
   detached() {}
   updateAllViews() {}
@@ -167,19 +169,32 @@ class SpanCandles {
     const ts = this._chart.timeScale();
     const series = this._series;
     const bars = this._bars;
-    const span = this._span;
+    const clock = this._clock;
     const color = this._color;
     return {
       draw: (target) => target.useMediaCoordinateSpace(({ context: ctx }) => {
         const bs = ts.options().barSpacing;
         const half = Math.max(0.5, bs * 0.4);
+        // left edge of the first bucket at or after `t`; a bar is stamped no earlier than its close,
+        // so neither end of its period lies past the axis
+        const edge = (t) => {
+          const i = ts.timeToIndex(t, true);
+          if (i == null) throw new Error(`no bucket at or after ${t}`);
+          return ts.logicalToCoordinate(i) - bs / 2;
+        };
         ctx.strokeStyle = color;
         ctx.lineWidth = 1;
         for (const b of bars) {
-          // a bar whose close sits off the chart's own time grid has no x to be drawn at
-          const close = ts.timeToCoordinate(b.time);
-          if (close == null) continue;
-          const [x0, x1] = [close - bs * (span - 1) - half, close + half];
+          let x0, x1;
+          if (clock == null) {
+            const x = ts.timeToCoordinate(b.time);
+            if (x == null) continue;
+            [x0, x1] = [x - half, x + half];
+          } else {
+            // stamped when the period closed, which is at the first print past its end
+            const close = Math.floor(b.time / clock) * clock;
+            [x0, x1] = [edge(close - clock) + 1, edge(close) - 1];
+          }
           const y = (v) => series.priceToCoordinate(v);
           const [o, h, l, c] = [y(b.open), y(b.high), y(b.low), y(b.close)];
           if (o == null || h == null || l == null || c == null) continue;
@@ -188,16 +203,11 @@ class SpanCandles {
           ctx.moveTo(mid, h);
           ctx.lineTo(mid, l);
           ctx.stroke();
-          ctx.strokeRect(Math.round(x0) + 0.5, Math.round(Math.min(o, c)) + 0.5, Math.round(x1 - x0), Math.max(1, Math.round(Math.abs(c - o))));
+          ctx.strokeRect(Math.round(x0) + 0.5, Math.round(Math.min(o, c)) + 0.5, Math.max(1, Math.round(x1 - x0)), Math.max(1, Math.round(Math.abs(c - o))));
         }
       }),
     };
   }
-}
-
-// buckets one point of a node covers: an unclocked node publishes whenever its inputs do, so one
-function spanOf(clockMs) {
-  return Math.max(1, Math.round((clockMs ?? bucketSec * 1000) / (bucketSec * 1000)));
 }
 
 function teardown(chart) {
@@ -356,13 +366,12 @@ function addIndicatorPanes(chart, data, st, price, viewSpec) {
     let guideHost = null;
     if (s.plot.candles) {
       // an unclocked node publishes whenever its inputs do, so one bucket is the width it covers.
-      const span = spanOf(s.clock_ms);
       const bars = s.points.filter((p) => [0, 1, 2, 3].every((k) => Number.isFinite(val(s, p, k))))
         .map((p) => ({ time: p.ts_ms / 1000, open: val(s, p, 0), high: val(s, p, 1), low: val(s, p, 2), close: val(s, p, 3) }));
       // Drawn over the price series rather than as one of its own: an overlay bar rides the price
       // pane, it does not frame it — a 4h high would otherwise pull the scale off the 1m candles the
       // pane is there to show — and only a primitive can be wider than one bucket.
-      price.attachPrimitive(new SpanCandles(bars, span, oklch(ink(s, 0), hue(s, 0))));
+      price.attachPrimitive(new SpanCandles(bars, s.clock_ms == null ? null : s.clock_ms / 1000, oklch(ink(s, 0), hue(s, 0))));
       guideHost = price;
     } else for (let k = 0; k < n; k++) {
       const line = chart.addSeries(LineSeries, { priceScaleId: "right", lastValueVisible: false, priceLineVisible: false, color: oklch(ink(s, k), hue(s, k)), lineWidth: 1 }, 0);
@@ -420,13 +429,13 @@ export function draw(chart, data, viewSpec, lib) {
   const priceSeries = (data.series ?? []).find((s) => s.node === data.price_node);
   const bars = priceSeries?.points ?? [];
   // A candle clocked slower than the bucket would sit one bucket wide with the rest of its period
-  // empty: drawn as a primitive instead, as wide as it covers, over a series that keeps the scale.
-  const span = spanOf(priceSeries?.clock_ms);
-  const body = span > 1 ? "rgba(0,0,0,0)" : CANDLE;
+  // empty: drawn as a primitive over its period instead, on a series that keeps the scale and tooltip.
+  const clocked = priceSeries?.clock_ms != null && priceSeries.clock_ms > data.bucket_ms;
+  const body = clocked ? "rgba(0,0,0,0)" : CANDLE;
   const candle = chart.addSeries(CandlestickSeries, { upColor: body, downColor: body, borderVisible: false, wickUpColor: body, wickDownColor: body }, 0);
   const ohlc = bars.map((b) => ({ time: b.ts_ms / 1000, open: b.vals[0], high: b.vals[1], low: b.vals[2], close: b.vals[3] }));
   candle.setData(ohlc);
-  if (span > 1) candle.attachPrimitive(new SpanCandles(ohlc, span, CANDLE));
+  if (clocked) candle.attachPrimitive(new SpanCandles(ohlc, priceSeries.clock_ms / 1000, CANDLE));
   st.series.push(candle);
   tipFrom(st.tip, bars, (b) => b.ts_ms / 1000, (b) => `O ${fmt(b.vals[0])}  H ${fmt(b.vals[1])}  L ${fmt(b.vals[2])}  C ${fmt(b.vals[3])}`, 0, CANDLE);
 
