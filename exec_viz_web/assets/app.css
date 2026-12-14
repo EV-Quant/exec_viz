@@ -384,6 +384,28 @@ html, body, #main {
   max-width: 60%;
   max-height: 60%;
   overflow: hidden;
+  flex-direction: column;
+}
+
+.tooltip-body {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tooltip-more {
+  text-align: center;
+  line-height: 1;
+  color: #6b7385;
+}
+
+/* sized by how much of the whole the body shows, so the roll reads as a position */
+.tooltip-thumb {
+  position: absolute;
+  right: 2px;
+  width: 3px;
+  border-radius: 2px;
+  background: rgba(208, 212, 220, 0.35);
 }
 
 .dag-out {

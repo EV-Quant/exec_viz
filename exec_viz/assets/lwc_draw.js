@@ -71,8 +71,33 @@ function attachTooltip(div, chart, tip, state) {
   const tt = document.createElement("div");
   tt.className = "tooltip";
   tt.style.display = "none";
+  const [above, body, below, thumb] = ["tooltip-more", "tooltip-body", "tooltip-more", "tooltip-thumb"].map((c) => {
+    const d = document.createElement("div");
+    d.className = c;
+    return d;
+  });
+  above.textContent = below.textContent = "…";
+  tt.append(above, body, below, thumb);
   div.appendChild(tt);
   state.tt = tt;
+
+  // pointer-events are off, so it can't be scrolled by hand: it rolls to keep the hovered pane's lines in view
+  const roll = (rows) => {
+    for (const m of [above, below, thumb]) m.style.display = "none";
+    if (body.scrollHeight <= body.clientHeight) return;
+    above.style.display = below.style.display = thumb.style.display = "block";
+    if (rows.length) {
+      const first = rows[0].offsetTop;
+      const last = rows[rows.length - 1].offsetTop + rows[rows.length - 1].offsetHeight;
+      if (last > body.scrollTop + body.clientHeight) body.scrollTop = last - body.clientHeight;
+      if (first < body.scrollTop) body.scrollTop = first;
+    }
+    const [top, h, full] = [body.scrollTop, body.clientHeight, body.scrollHeight];
+    above.style.visibility = top > 0 ? "visible" : "hidden";
+    below.style.visibility = top + h < full - 1 ? "visible" : "hidden";
+    thumb.style.top = `${body.offsetTop + (top / full) * h}px`;
+    thumb.style.height = `${(h / full) * h}px`;
+  };
 
   const onCross = (param) => {
     if (param.time === undefined || !param.point) {
@@ -85,7 +110,7 @@ function attachTooltip(div, chart, tip, state) {
       tt.style.display = "none";
       return;
     }
-    tt.replaceChildren(...lines.map((l) => {
+    body.replaceChildren(...lines.map((l) => {
       const d = document.createElement("div");
       if (Array.isArray(l.text)) {
         for (const seg of l.text) {
@@ -101,7 +126,8 @@ function attachTooltip(div, chart, tip, state) {
       if (param.paneIndex != null && l.pane !== param.paneIndex) d.style.opacity = "0.35";
       return d;
     }));
-    tt.style.display = "block";
+    tt.style.display = "flex";
+    roll([...body.children].filter((_, i) => lines[i].pane === param.paneIndex));
   };
   chart.subscribeCrosshairMove(onCross);
   state.crosshair = onCross;
