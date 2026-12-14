@@ -305,7 +305,6 @@ impl Viz {
 				price_node: file.price_node,
 				#[cfg(feature = "server")]
 				capacity: file.capacity,
-				#[cfg(feature = "server")]
 				bucket_ms: file.bucket_ms,
 				topology: file.topology,
 				cost: file.cost,
@@ -687,7 +686,6 @@ struct Inner {
 	price_node: Option<String>,
 	#[cfg(feature = "server")]
 	capacity: usize,
-	#[cfg(feature = "server")]
 	bucket_ms: i64,
 	topology: Vec<TopoNode>,
 	/// `topology`'s per-node step-cost estimates, positional with it.
