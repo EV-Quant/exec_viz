@@ -11,6 +11,7 @@ use std::{net::SocketAddr, path::PathBuf};
 use axum::{
 	Json, Router,
 	extract::State,
+	handler::HandlerWithoutStateExt,
 	http::{HeaderValue, StatusCode, header},
 	response::{Html, IntoResponse},
 	routing::{get, post},
@@ -38,10 +39,7 @@ impl Viz {
 			.route("/api/topology", get(topology))
 			.route("/api/day", get(day))
 			.route("/api/op", post(op))
-			.route("/lwc_draw.js", get(lwc_draw))
-			.nest_service("/wasm", ServeDir::new(web.join("wasm")))
-			.nest_service("/assets", ServeDir::new(web.join("assets")))
-			.fallback(index)
+			.fallback_service(ServeDir::new(web).call_fallback_on_method_not_allowed(true).fallback(index.into_service()))
 			.layer(no_store)
 			.with_state(self);
 
@@ -84,10 +82,4 @@ async fn index(method: axum::http::Method) -> impl IntoResponse {
 		Ok(s) => Html(s).into_response(),
 		Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("read {}: {e}", path.display())).into_response(),
 	}
-}
-
-/// The chart shim's app half, served at the root URL the wasm side dynamically imports it from
-/// (`v_utils::lwc::mount(el, "/lwc_draw.js", …)`).
-async fn lwc_draw() -> impl IntoResponse {
-	([(header::CONTENT_TYPE, HeaderValue::from_static("text/javascript"))], include_str!("../assets/lwc_draw.js"))
 }

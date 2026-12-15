@@ -41,12 +41,10 @@ jobs:
       # tape fetched once, because a `Viz` has one cursor and a shared server would hand everyone it.
       - name: Build wasm
         run: dx build --release --platform web --package exec_viz_web --features demo --base-path exec_viz
-      # The chart shim `server.rs` serves at runtime, and the tape that bundle boots from — a static
-      # site has no handler for either, so they are files beside index.html.
+      # The tape the bundle boots from: a static site has no handler for it, so it is a file beside index.html.
       - name: Stage the demo's runtime files
         run: |
           out=target/dx/exec_viz_web/release/web/public
-          cp exec_viz/assets/lwc_draw.js "$out/"
           curl -fsSL "$TAPE" -o "$out/demo.tape"
           ls -l "$out/demo.tape"
       - uses: actions/upload-pages-artifact@v3

@@ -57,7 +57,7 @@ flowchart LR
 - `server` — axum router and handlers, one thin `Json(...)` line each. Runtime-free:
   `serve_on` is a plain future taking an already-bound listener, so the app decides where
   it runs. Also serves the built `exec_viz_web` bundle (`EXEC_VIZ_WEB_DIR`) with an SPA
-  fallback, and the chart shim's JS half.
+  fallback.
 - `api_types` — the wire shapes, and the only module that compiles without the `server`
   feature. That split is what lets the wasm client depend on this same crate for its
   types without dragging axum and tokio onto a wasm target.
